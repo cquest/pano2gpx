@@ -40,10 +40,16 @@ def test_export_all(parquet_path: Path, tmp_path: Path, capsys) -> None:
     out_dir = tmp_path / "gpx"
     assert main(["export", "--source", str(parquet_path), "--output-dir", str(out_dir)]) == 0
     files = sorted(p.name for p in out_dir.glob("*.gpx"))
-    assert files == ["collA.gpx", "collB.gpx", "collC.gpx"]
+    assert files == [
+        "2024-01-01T10-00-00Z_collA.gpx",
+        "2024-02-01T12-00-00Z_collB.gpx",
+        "2024-03-01T08-00-00Z_collC.gpx",
+    ]
 
     # collA: 3 points, sorted by timestamp, with time
-    root = ET.fromstring((out_dir / "collA.gpx").read_text(encoding="utf-8"))
+    root = ET.fromstring(
+        (out_dir / "2024-01-01T10-00-00Z_collA.gpx").read_text(encoding="utf-8")
+    )
     points = root.findall(".//gpx:trkpt", NS)
     assert len(points) == 3
     lons = [p.get("lon") for p in points]
@@ -65,7 +71,7 @@ def test_export_min_photos(parquet_path: Path, tmp_path: Path) -> None:
     assert main(argv) == 0
     files = sorted(p.name for p in out_dir.glob("*.gpx"))
     # collB has only one valid point: skipped
-    assert files == ["collA.gpx", "collC.gpx"]
+    assert files == ["2024-01-01T10-00-00Z_collA.gpx", "2024-03-01T08-00-00Z_collC.gpx"]
 
 
 def test_list_length_and_min_length(parquet_path: Path, capsys) -> None:
@@ -93,7 +99,7 @@ def test_export_min_length(parquet_path: Path, tmp_path: Path, capsys) -> None:
         "--output-dir", str(out_dir), "--min-length", "5000",
     ]
     assert main(argv) == 0
-    assert [p.name for p in out_dir.glob("*.gpx")] == ["collC.gpx"]
+    assert [p.name for p in out_dir.glob("*.gpx")] == ["2024-03-01T08-00-00Z_collC.gpx"]
     captured = capsys.readouterr()
     # collA (~4 km) and collB (0 m) are logged as skipped (stderr)
     assert "track 4." in captured.err
@@ -106,23 +112,23 @@ def test_export_filters(parquet_path: Path, tmp_path: Path) -> None:
 
     assert main(["export", "--source", str(parquet_path), "--author", "bob",
                  "--output-dir", str(out_dir)]) == 0
-    assert [p.name for p in out_dir.glob("*.gpx")] == ["collB.gpx"]
+    assert [p.name for p in out_dir.glob("*.gpx")] == ["2024-02-01T12-00-00Z_collB.gpx"]
 
     other = tmp_path / "other"
     assert main(["export", "--source", str(parquet_path), "--transport", "bike",
                  "--output-dir", str(other)]) == 0
-    assert [p.name for p in other.glob("*.gpx")] == ["collA.gpx"]
+    assert [p.name for p in other.glob("*.gpx")] == ["2024-01-01T10-00-00Z_collA.gpx"]
 
     instance = tmp_path / "instance"
     assert main(["export", "--source", str(parquet_path), "--instance", "inst2",
                  "--output-dir", str(instance)]) == 0
-    assert [p.name for p in instance.glob("*.gpx")] == ["collB.gpx"]
+    assert [p.name for p in instance.glob("*.gpx")] == ["2024-02-01T12-00-00Z_collB.gpx"]
 
     dates = tmp_path / "dates"
     assert main(["export", "--source", str(parquet_path),
                  "--since", "2024-02-01", "--until", "2024-02-28",
                  "--output-dir", str(dates)]) == 0
-    assert [p.name for p in dates.glob("*.gpx")] == ["collB.gpx"]
+    assert [p.name for p in dates.glob("*.gpx")] == ["2024-02-01T12-00-00Z_collB.gpx"]
 
 
 def test_export_invalid_bbox(parquet_path: Path, tmp_path: Path) -> None:

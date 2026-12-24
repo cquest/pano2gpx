@@ -66,10 +66,12 @@ uv run pano2gpx tags --source … --bbox 2.30 48.83 2.38 48.89
 
 ### Sortie GPX
 
-Un fichier `{collection}.gpx` par séquence (GPX 1.1 minimal : uniquement le
-tracé horodaté, `trkpt` avec latitude/longitude et heure de capture). Les
-images sans géométrie ni horodatage sont écartées et comptées dans le journal.
-`--min-photos N` ignore les séquences de moins de N points.
+Un fichier par séquence, nommé `{horodatage_debut}_{collection}.gpx` (le
+préfixe est l'heure de début de la séquence, ISO 8601 en UTC, précision à la
+seconde). GPX 1.1 minimal : uniquement le tracé horodaté, `trkpt` avec
+latitude/longitude et heure de capture. Les images sans géométrie ni
+horodatage sont écartées et comptées dans le journal. `--min-photos N` ignore
+les séquences de moins de N points.
 
 `list` affiche la longueur de chaque tracé (colonne « longueur »).
 `--min-length MÈTRES` ignore les séquences dont le tracé mesure moins de

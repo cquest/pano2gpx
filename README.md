@@ -67,10 +67,11 @@ uv run pano2gpx tags --source … --bbox 2.30 48.83 2.38 48.89
 
 ### GPX output
 
-One `{collection}.gpx` file per sequence (minimal GPX 1.1: only the timestamped
-track, `trkpt` with latitude/longitude and capture time). Images without geometry
-or timestamp are dropped and counted in the log. `--min-photos N` skips
-sequences with fewer than N points.
+One file per sequence, named `{start_timestamp}_{collection}.gpx` (the prefix
+is the sequence start time, ISO 8601 in UTC, second precision). Minimal GPX
+1.1: only the timestamped track, `trkpt` with latitude/longitude and capture
+time. Images without geometry or timestamp are dropped and counted in the
+log. `--min-photos N` skips sequences with fewer than N points.
 
 `list` displays the length of each track ("length" column). `--min-length METERS`
 skips sequences whose track is shorter than METERS meters: the length is computed

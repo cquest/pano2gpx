@@ -71,8 +71,11 @@ time) → `write_gpx` (one file per sequence).
   its own `creator` attribute; it is replaced by regex with `pano2gpx`.
 - GPX writes are atomic (`.tmp` file + `Path.replace`).
 - Naive datetimes are assumed UTC (`cli.parse_datetime`, `gpx.utc_datetime`).
-- Output file names: `safe_filename` sanitizes collection IDs; files are
-  named `{collection}.gpx`.
+- Output file names: `{start_timestamp}_{collection}.gpx`, where the start
+  timestamp is the sequence's first valid point in ISO 8601 UTC with second
+  precision and `:` replaced by `-` (file-system safe); `safe_filename`
+  sanitizes the collection ID. Sequences without a valid point fall back to
+  `{collection}.gpx` (no prefix).
 
 ## Known upstream issues
 

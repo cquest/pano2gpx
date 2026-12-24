@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pano2gpx.gpx import format_time, safe_filename, write_gpx
+from pano2gpx.gpx import filename_prefix, format_time, gpx_filename, safe_filename, write_gpx
 from pano2gpx.sequences import Point, Sequence
 
 NS = {"gpx": "http://www.topografix.com/GPX/1/1"}
@@ -33,6 +33,22 @@ def test_safe_filename() -> None:
     assert safe_filename("...") == "sequence"
 
 
+def test_filename_prefix() -> None:
+    # Start timestamp of the sequence, ISO 8601 UTC, filesystem-safe.
+    assert filename_prefix(make_sequence()) == "2024-01-01T10-00-00Z"
+    # No valid point => no prefix.
+    assert filename_prefix(Sequence(collection="x")) == ""
+
+
+def test_gpx_filename() -> None:
+    assert (
+        gpx_filename(make_sequence())
+        == "2024-01-01T10-00-00Z_550e8400-e29b-41d4-a716-446655440000.gpx"
+    )
+    # Fallback without prefix when the sequence has no valid point.
+    assert gpx_filename(Sequence(collection="x")) == "x.gpx"
+
+
 def test_format_time_utc() -> None:
     naive = datetime(2024, 1, 1, 10, 0)
     assert format_time(naive) == "2024-01-01T10:00:00+00:00"
@@ -44,7 +60,7 @@ def test_write_gpx_valid(tmp_path: Path) -> None:
     sequence = make_sequence()
     path = write_gpx(sequence, tmp_path / "out")
     assert path.exists()
-    assert path.name == "550e8400-e29b-41d4-a716-446655440000.gpx"
+    assert path.name == "2024-01-01T10-00-00Z_550e8400-e29b-41d4-a716-446655440000.gpx"
     # atomic write: no leftover temporary file
     assert not list((tmp_path / "out").glob("*.tmp"))
 

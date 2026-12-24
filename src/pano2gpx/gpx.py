@@ -34,6 +34,24 @@ def safe_filename(collection: str) -> str:
     return name or "sequence"
 
 
+def filename_prefix(sequence: Sequence) -> str:
+    """Sequence start timestamp as a file-name prefix: ISO 8601 in UTC with
+    second precision, ``:`` replaced by ``-`` for file-system safety (e.g.
+    ``2024-01-01T10-00-00Z``). Empty when the sequence has no valid point."""
+    first = sequence.first_time
+    if first is None:
+        return ""
+    return utc_datetime(first).strftime("%Y-%m-%dT%H-%M-%SZ")
+
+
+def gpx_filename(sequence: Sequence) -> str:
+    """Output file name: ``{start_timestamp}_{collection}.gpx``, falling back
+    to ``{collection}.gpx`` when the sequence has no valid point."""
+    name = safe_filename(sequence.collection)
+    prefix = filename_prefix(sequence)
+    return f"{prefix}_{name}.gpx" if prefix else f"{name}.gpx"
+
+
 def sequence_to_gpx(sequence: Sequence) -> gpxpy.gpx.GPX:
     """Build the GPX object of a sequence: a single segment, timestamped points."""
     gpx = gpxpy.gpx.GPX()
@@ -61,7 +79,7 @@ def write_gpx(sequence: Sequence, output_dir: Path) -> Path:
     Returns the path of the written file.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
-    path = output_dir / f"{safe_filename(sequence.collection)}.gpx"
+    path = output_dir / gpx_filename(sequence)
     xml = gpx_to_xml(sequence)
     tmp_path = path.with_name(path.name + ".tmp")
     tmp_path.write_text(xml, encoding="utf-8")
