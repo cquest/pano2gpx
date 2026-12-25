@@ -1,5 +1,9 @@
 # pano2gpx
 
+[![AI:W WRITE](https://img.shields.io/badge/AI-WRITE-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
+![license: WTFPL](https://img.shields.io/badge/license-WTFPL-green)
+![python: 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
+
 Export **GPX** tracks from **Panoramax** GeoParquet dump sequences (collections)
 — one GPX file per sequence, points ordered by image timestamp.
 
@@ -9,6 +13,8 @@ useful parts of the file are read).
 
 French documentation: [README_FR.md](README_FR.md) ·
 Implementation details: [AGENTS.md](AGENTS.md).
+
+*This tool has been purely vibe-coded with opencode and qwen4, that's why the best license is WTFPL.*
 
 ## Installation
 
@@ -24,7 +30,7 @@ The project requires Python ≥ 3.12. Then run `uv run pano2gpx --help`.
   (weekly export, ~27 GB, STAC schema in beta).
 - You can also provide a locally downloaded `.parquet` file
   (`--source path/to/file.parquet`).
-- Dump license: **Licence Ouverte 2.0**; photos **CC BY-SA** (check the per-image
+- Dump license: **Licence Ouverte 2.0 / CC-BY**; photos **CC BY-SA** (check the per-image
   `license` field). Attribution remains the user's responsibility when
   redistributing exported tracks.
 
@@ -49,6 +55,10 @@ uv run pano2gpx export --source … --transport bike --output-dir out/
 # Export only tracks at least 5 km long (cumulative great-circle length)
 uv run pano2gpx export --source … --bbox 2.30 48.83 2.38 48.89 --min-length 5000 --output-dir out/
 
+# Anonymize start and end points: trim the first and last 500 m of each track
+# (each cut randomly jittered by ±25%)
+uv run pano2gpx export --source … --bbox 2.30 48.83 2.38 48.89 --anonymize 500 --output-dir out/
+
 # Discover available semantic tags (expensive query)
 uv run pano2gpx tags --source … --bbox 2.30 48.83 2.38 48.89
 ```
@@ -64,6 +74,7 @@ uv run pano2gpx tags --source … --bbox 2.30 48.83 2.38 48.89
 | `--author NAME` | Panoramax account that authored the images (repeatable, OR) |
 | `--transport MODE` | semantic `transport` tag: `car`, `bike`, `walk`, … (repeatable, OR) |
 | `--min-length METERS` | minimum track length in meters — `list` and `export` only |
+| `--anonymize METERS` | trim the first and last METERS meters of each track to anonymize start/end points (±25% random jitter of METERS per end) — `export` only |
 
 ### GPX output
 
@@ -77,6 +88,18 @@ log. `--min-photos N` skips sequences with fewer than N points.
 skips sequences whose track is shorter than METERS meters: the length is computed
 as the sum of great-circle distances between consecutive points (haversine
 formula, WGS84 radius), in timestamp order.
+
+### Anonymization (`--anonymize METERS`, `export` only)
+
+To hide the exact start and end points of a track, `--anonymize METERS` removes
+the first and last METERS meters of each sequence. Each cut is randomly jittered
+by ±25% **of the requested METERS value** (not of the track length), independently
+for each end, so the trimmed length is not exactly METERS meters. Whole points are
+dropped (no interpolation), tracks with fewer than two points are left unchanged,
+and sequences entirely consumed by the trim are skipped and reported in the log.
+Anonymization runs **before** the other export filters: `--min-length` and
+`--min-photos` apply to the *trimmed* track. The file name prefix reflects the
+*trimmed* start time.
 
 ## Caveats
 

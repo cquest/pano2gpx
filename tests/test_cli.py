@@ -137,6 +137,96 @@ def test_export_invalid_bbox(parquet_path: Path, tmp_path: Path) -> None:
     assert main(argv) == 1
 
 
+def test_export_anonymize(parquet_path: Path, tmp_path: Path) -> None:
+    out_dir = tmp_path / "gpx"
+    argv = [
+        "export", "--source", str(parquet_path),
+        "--output-dir", str(out_dir), "--anonymize", "1000",
+    ]
+    assert main(argv) == 0
+    # collA (~4.0 km) and collC (~31.4 km) lose their first and last point
+    # (cuts of 750–1250 m always exceed one segment at either end); collB
+    # has a single point and is left untouched. File name prefixes reflect
+    # the trimmed tracks.
+    assert sorted(p.name for p in out_dir.glob("*.gpx")) == [
+        "2024-01-01T10-05-00Z_collA.gpx",
+        "2024-02-01T12-00-00Z_collB.gpx",
+        "2024-03-01T08-05-00Z_collC.gpx",
+    ]
+    root = ET.fromstring(
+        (out_dir / "2024-01-01T10-05-00Z_collA.gpx").read_text(encoding="utf-8")
+    )
+    points = root.findall(".//gpx:trkpt", NS)
+    assert len(points) == 1
+    assert points[0].get("lat") == "48.85" and points[0].get("lon") == "2.35"
+    (time_el,) = root.findall(".//gpx:trkpt/gpx:time", NS)
+    assert time_el.text.startswith("2024-01-01T10:05")
+
+
+def test_export_anonymize_fully_consumed(parquet_path: Path, tmp_path: Path, capsys) -> None:
+    out_dir = tmp_path / "gpx"
+    argv = [
+        "export", "--source", str(parquet_path),
+        "--output-dir", str(out_dir), "--anonymize", "100000",
+    ]
+    assert main(argv) == 0
+    # collA (~4 km) and collC (~31 km) are fully consumed; collB (single
+    # point) cannot be trimmed and is still exported.
+    assert [p.name for p in out_dir.glob("*.gpx")] == ["2024-02-01T12-00-00Z_collB.gpx"]
+    captured = capsys.readouterr()
+    assert captured.err.count("fully consumed by anonymization") == 2
+    assert "2 sequence(s) skipped" in captured.out
+
+
+def test_export_anonymize_negative(parquet_path: Path, tmp_path: Path, capsys) -> None:
+    argv = [
+        "export", "--source", str(parquet_path),
+        "--output-dir", str(tmp_path / "gpx"), "--anonymize", "-100",
+    ]
+    assert main(argv) == 1
+    assert "--anonymize must be >= 0" in capsys.readouterr().err
+
+
+def test_export_anonymize_applied_before_min_photos(
+    parquet_path: Path, tmp_path: Path, capsys
+) -> None:
+    # --min-photos applies to the trimmed track: every fixture track ends up
+    # with a single point after --anonymize 1000 (each cut consumes one whole
+    # segment, since segments are longer than the max jitter of 1250 m), so
+    # all three sequences are dropped and nothing is exported. Under the old
+    # ordering (filters first), collA and collC would have passed with 3
+    # points and been exported.
+    out_dir = tmp_path / "gpx"
+    argv = [
+        "export", "--source", str(parquet_path),
+        "--output-dir", str(out_dir), "--anonymize", "1000", "--min-photos", "2",
+    ]
+    assert main(argv) == 0
+    assert [p.name for p in out_dir.glob("*.gpx")] == []
+    captured = capsys.readouterr()
+    assert "3 sequence(s) skipped" in captured.out
+    assert captured.err.count("1 point(s) < minimum 2") == 3
+
+
+def test_export_anonymize_applied_before_min_length(
+    parquet_path: Path, tmp_path: Path, capsys
+) -> None:
+    # --min-length applies to the trimmed track: every track is trimmed to a
+    # single point (length 0 m), so all three fail --min-length 5000. Under
+    # the old ordering (filters first), collA (~4 km) and collC (~31 km)
+    # would have passed and been exported.
+    out_dir = tmp_path / "gpx"
+    argv = [
+        "export", "--source", str(parquet_path),
+        "--output-dir", str(out_dir), "--anonymize", "1000", "--min-length", "5000",
+    ]
+    assert main(argv) == 0
+    assert [p.name for p in out_dir.glob("*.gpx")] == []
+    captured = capsys.readouterr()
+    assert "3 sequence(s) skipped" in captured.out
+    assert captured.err.count("track 0 m < minimum 5.0 km") == 3
+
+
 def test_tags(parquet_path: Path, capsys) -> None:
     assert main(["tags", "--source", str(parquet_path)]) == 0
     out = capsys.readouterr().out

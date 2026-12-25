@@ -11,7 +11,7 @@ import duckdb
 
 from pano2gpx import __version__
 from pano2gpx.gpx import write_gpx
-from pano2gpx.sequences import iter_sequences
+from pano2gpx.sequences import anonymize_track, iter_sequences
 from pano2gpx.source import (
     DUMP_URL,
     REQUIRED_COLUMNS,
@@ -176,6 +176,8 @@ def cmd_list(args: argparse.Namespace) -> int:
 
 
 def cmd_export(args: argparse.Namespace) -> int:
+    if args.anonymize is not None and args.anonymize < 0:
+        raise ValueError("--anonymize must be >= 0")
     con = connect(args.source)
     sql, params = sequence_query(args.source, filters_from_args(args))
     output_dir = Path(args.output_dir)
@@ -183,6 +185,19 @@ def cmd_export(args: argparse.Namespace) -> int:
     skipped_sequences = 0
     skipped_points = 0
     for sequence in iter_sequences(iter_rows(con, sql, params)):
+        # Anonymization runs first: --min-length and --min-photos then apply
+        # to the trimmed track.
+        if args.anonymize is not None:
+            trimmed = anonymize_track(sequence.points, args.anonymize)
+            if not trimmed:
+                skipped_sequences += 1
+                print(
+                    f"skipped: {sequence.collection} "
+                    f"(track fully consumed by anonymization)",
+                    file=sys.stderr,
+                )
+                continue
+            sequence.points = trimmed
         if args.min_length is not None and sequence.length_m < args.min_length:
             skipped_sequences += 1
             print(
@@ -265,6 +280,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=1,
         metavar="N",
         help="skip sequences with fewer than N points (default: 1)",
+    )
+    p_export.add_argument(
+        "--anonymize",
+        type=float,
+        default=None,
+        metavar="METERS",
+        help=(
+            "anonymize start and end: drop the first and last METERS meters "
+            "of each track, each cut jittered randomly by ±25%% of METERS "
+            "(points are dropped whole; --min-length/--min-photos then apply "
+            "to the trimmed track; file name prefix reflects the trimmed "
+            "track)"
+        ),
     )
     p_export.set_defaults(func=cmd_export)
 

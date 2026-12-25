@@ -76,6 +76,16 @@ time) → `write_gpx` (one file per sequence).
   precision and `:` replaced by `-` (file-system safe); `safe_filename`
   sanitizes the collection ID. Sequences without a valid point fall back to
   `{collection}.gpx` (no prefix).
+- Anonymization (`export --anonymize METERS`, `sequences.anonymize_track`):
+  trims the first and last METERS meters of each track to hide exact start/end
+  points. Each end is jittered independently by ±25% **of the requested METERS
+  value** (not of the track length) (`ANONYMIZE_JITTER = 0.25`, `rng.uniform`);
+  whole points are dropped (no interpolation). Applied BEFORE the
+  `--min-length`/`--min-photos` filters — which therefore evaluate the trimmed
+  track — and BEFORE `write_gpx`, by mutating `sequence.points`: the file name
+  prefix reflects the trimmed start time. Tracks with fewer than two points are
+  unchanged; tracks fully consumed by the trim are skipped with a `fully
+  consumed by anonymization` log line. Negative values are rejected (rc 1).
 
 ## Known upstream issues
 
@@ -99,6 +109,9 @@ time) → `write_gpx` (one file per sequence).
   valid points, missing date/geometry, empty/NULL providers, transport tags.
 - CLI tests assert on exact user-facing strings — update them whenever output
   messages change.
-- The codebase is English-only; the French README is kept as `README_FR.md`.
+- The codebase is English-only. `README_FR.md` is the French translation of
+  `README.md`: the English README is authoritative — update it first, then
+  systematically mirror every change into `README_FR.md` (same sections, same
+  order, nothing French-only).
 - Remote smoke tests against the real dump are allowed (user-agreed) but must
   stay targeted: bbox filters, small limits, no full-table scans.

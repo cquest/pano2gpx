@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import random
 from datetime import UTC, datetime
 
 import pytest
 
-from pano2gpx.sequences import Point, Sequence, iter_sequences
+from pano2gpx.sequences import (
+    Point,
+    Sequence,
+    anonymize_track,
+    iter_sequences,
+    jitter_meters,
+    trim_track,
+)
 
 
 def row(
@@ -114,3 +122,52 @@ def test_length_sum_of_segments() -> None:
     ]
     (sequence,) = iter_sequences(rows)
     assert sequence.length_m == pytest.approx(111_319.49, rel=1e-2)
+
+
+def meridian_points(count: int) -> list[Point]:
+    """Points along a meridian, one degree of latitude apart (~111.32 km)."""
+    return [Point(lat=float(i), lon=0.0, time=ts(i)) for i in range(count)]
+
+
+def test_jitter_stays_within_25_percent() -> None:
+    rng = random.Random(42)
+    for _ in range(200):
+        value = jitter_meters(1000.0, rng)
+        assert 750.0 <= value <= 1250.0
+
+
+def test_trim_track_drops_whole_points() -> None:
+    points = meridian_points(5)
+    # 150 km from the front: one segment (111.32 km) is not enough, two are.
+    assert trim_track(points, 150_000, 0) == points[2:]
+    # 150 km from the back: same, from the end.
+    assert trim_track(points, 0, 150_000) == points[:3]
+    # Both ends: exactly one point remains in the middle.
+    assert trim_track(points, 150_000, 150_000) == points[2:3]
+
+
+def test_trim_track_no_cut_without_distance() -> None:
+    points = meridian_points(3)
+    assert trim_track(points, 0, 0) == points
+
+
+def test_trim_track_fully_consumed() -> None:
+    points = meridian_points(3)  # total ~222.6 km
+    assert trim_track(points, 500_000, 0) == []
+    assert trim_track(points, 0, 500_000) == []
+    assert trim_track(points, 500_000, 500_000) == []
+
+
+def test_trim_track_single_point_unchanged() -> None:
+    points = meridian_points(1)
+    assert trim_track(points, 1000, 1000) == points
+
+
+def test_anonymize_track_deterministic_with_seed() -> None:
+    points = meridian_points(6)
+    first = anonymize_track(points, 150_000, random.Random(7))
+    second = anonymize_track(points, 150_000, random.Random(7))
+    assert first == second
+    # Jitter in [112.5, 187.5] km: two segments (~222.6 km) are always
+    # needed at either end, so exactly two points are removed at each end.
+    assert first == points[2:4]
